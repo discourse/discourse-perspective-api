@@ -5,6 +5,11 @@
 # https://translate.discourse.org/
 
 sv:
+  admin_js:
+    admin:
+      site_settings:
+        categories:
+          discourse_perspective: "Discourse Perspective"
   js:
     perspective:
       perspective_message: "Det verkar som att det du ska lägga upp kan anses vara oförskämt eller respektlöst mot andra och kan flaggas för granskning."
