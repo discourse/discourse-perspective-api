@@ -9,8 +9,6 @@
 
 enabled_site_setting :perspective_enabled
 
-require "excon"
-
 require_relative "lib/discourse_perspective"
 
 after_initialize do
