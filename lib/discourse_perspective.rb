@@ -38,8 +38,6 @@ module DiscoursePerspective
     end
   end
 
-  REQUEST_OPTIONS = { open_timeout: 1, read_timeout: 3, write_timeout: 3 }.freeze
-
   def self.unload_json(response)
     begin
       json = MultiJson.load(response)
@@ -106,9 +104,7 @@ module DiscoursePerspective
   def self.score_comment(post)
     analyze_comment = AnalyzeComment.new(post, post&.user_id)
     connection =
-      Faraday.new(url: GOOGLE_API_DOMAIN, request: REQUEST_OPTIONS) do |f|
-        f.adapter FinalDestination::FaradayAdapter
-      end
+      Faraday.new(url: GOOGLE_API_DOMAIN) { |f| f.adapter FinalDestination::FaradayAdapter }
 
     begin
       response =
