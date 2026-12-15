@@ -103,20 +103,23 @@ module DiscoursePerspective
 
   def self.score_comment(post)
     analyze_comment = AnalyzeComment.new(post, post&.user_id)
-    connection =
-      Faraday.new(url: GOOGLE_API_DOMAIN) { |f| f.adapter FinalDestination::FaradayAdapter }
 
     begin
+      uri = URI.join(GOOGLE_API_DOMAIN, ANALYZE_COMMENT_ENDPOINT)
+      uri.query = [
+        uri.query.presence,
+        URI.encode_www_form({ key: SiteSetting.perspective_google_api_key }),
+      ].compact.join("&")
       response =
-        connection.post(
-          ANALYZE_COMMENT_ENDPOINT,
+        FinalDestination::HTTP.post(
+          uri,
           analyze_comment.to_json,
           {
             "Accept" => "*/*",
             "Content-Type" => "application/json",
             "User-Agent" => "Discourse/#{Discourse::VERSION::STRING}",
           },
-        ) { |request| request.params["key"] = SiteSetting.perspective_google_api_key }
+        )
       self.extract_value_from_analyze_comment_response(response.body)
     rescue => e
       raise NetworkError, "Request to Google's Perspective API failed. #{e}"
