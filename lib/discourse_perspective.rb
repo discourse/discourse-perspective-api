@@ -38,17 +38,6 @@ module DiscoursePerspective
     end
   end
 
-  def self.proxy_request_options
-    @proxy_request_options ||= {
-      connect_timeout: 1, # in seconds
-      read_timeout: 3,
-      write_timeout: 3,
-      ssl_verify_peer: true,
-      retry_limit: 0,
-      persistent: true,
-    }
-  end
-
   def self.unload_json(response)
     begin
       json = MultiJson.load(response)
@@ -112,55 +101,28 @@ module DiscoursePerspective
     score if score[:score] > SiteSetting.perspective_notify_posting_min_toxicity
   end
 
-  @mutex = Mutex.new
   def self.score_comment(post)
-    @mutex.synchronize do
-      analyze_comment = AnalyzeComment.new(post, post&.user_id)
+    analyze_comment = AnalyzeComment.new(post, post&.user_id)
 
-      if @conn && @conn_created < 1.minute.ago
-        # this avoids a leak, Google have tons of IPs and certs just keep piling on
-        begin
-          @conn.reset
-        rescue StandardError
-          # trust the GC here...
-        end
-        @conn = nil
-      end
-
-      if !@conn
-        @conn_created = Time.zone.now
-        @conn = Excon.new(GOOGLE_API_DOMAIN, self.proxy_request_options)
-      end
-
-      body = analyze_comment.to_json
-      headers = {
-        "Accept" => "*/*",
-        "Content-Length" => body.bytesize,
-        "Content-Type" => "application/json",
-        "User-Agent" => "Discourse/#{Discourse::VERSION::STRING}",
-      }
-      begin
-        response =
-          @conn.request(
-            method: :post,
-            path: ANALYZE_COMMENT_ENDPOINT,
-            query: {
-              key: SiteSetting.perspective_google_api_key,
-            },
-            headers: headers,
-            body: body,
-          )
-        self.extract_value_from_analyze_comment_response(response.body)
-      rescue => e
-        begin
-          @conn.reset
-        rescue StandardError
-          # not much we can do here
-        end
-        # get rid of bad connection
-        @conn = nil
-        raise NetworkError, "Excon had some problems with Google's Perspective API. #{e}"
-      end
+    begin
+      uri = URI.join(GOOGLE_API_DOMAIN, ANALYZE_COMMENT_ENDPOINT)
+      uri.query = [
+        uri.query.presence,
+        URI.encode_www_form({ key: SiteSetting.perspective_google_api_key }),
+      ].compact.join("&")
+      response =
+        FinalDestination::HTTP.post(
+          uri,
+          analyze_comment.to_json,
+          {
+            "Accept" => "*/*",
+            "Content-Type" => "application/json",
+            "User-Agent" => "Discourse/#{Discourse::VERSION::STRING}",
+          },
+        )
+      self.extract_value_from_analyze_comment_response(response.body)
+    rescue => e
+      raise NetworkError, "Request to Google's Perspective API failed. #{e}"
     end
   end
 
