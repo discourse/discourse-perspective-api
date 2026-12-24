@@ -72,6 +72,7 @@ describe DiscoursePerspective do
   end
 
   let(:private_message) { Fabricate(:private_message_post) }
+
   describe ".should_check_post?" do
     let(:system_message) { Fabricate(:post, user_id: -1) }
     let(:secured_post) { Fabricate(:post) }
